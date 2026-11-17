@@ -1,0 +1,8 @@
+pandas
+numpy
+nltk
+scikit-learn
+scipy
+matplotlib
+python-docx
+wordcloud
