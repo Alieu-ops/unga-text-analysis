@@ -1,15 +1,10 @@
-# Early version of the UNGA analysis (first scripts written for the course)
+# First version of the UNGA analysis, written for the course
 #
-# One script for both versions of the analysis:
-#   - raw speeches (after preprocessing)
-#   - speeches with the words of each session's official UN theme removed.
-#     This is the robustness check: if results change once the theme words
-#     are gone, part of what we saw was the UN agenda and not the countries.
+# Runs on the raw speeches or on the speeches with each session's theme
+# words removed. Set VERSION further down ("raw" or "no_theme").
+# Includes word clouds.
 #
-# Set VERSION further down ("raw" or "no_theme") and run the script once
-# for each. Word clouds are included.
-#
-# The revised, shorter analysis is ../02_unga_analysis_draft.py
+# The final analysis is ../02_unga_analysis.py
 
 import os
 import re

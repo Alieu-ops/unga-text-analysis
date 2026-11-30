@@ -1,24 +1,16 @@
-# Step 2: topic analysis of West African UNGA speeches
+# Topic analysis of West African UNGA speeches (sessions 67-80)
 #
-# Research questions
-#   RQ1 - What topics do West African leaders talk about at the UN General
-#         Assembly, and how do they change across sessions?
-#   RQ2 - How similar are the agendas of English- and French-speaking
-#         countries, and which countries are closest to each other?
-#   RQ3a - Did the speeches of Mali, Guinea and Burkina Faso change after
-#          their coups, more than the speeches of countries without a coup?
-#   RQ3b - Did the three coup countries become more similar to each other?
+# RQ1: main topics and how they change across sessions
+# RQ2: similarity of countries (English vs French speaking)
+# RQ3a: did Mali, Guinea and Burkina Faso change after their coups?
+# RQ3b: did the three coup countries become more similar?
 #
-# Input:  data/unga_speeches_with_themes.csv (82 speeches, 7 countries,
-#         sessions 67-80 without 73 and 74, French speeches translated)
-# Output: figures in outputs/figures and tables in outputs/tables
+# Input: data/unga_speeches_with_themes.csv
+# Output: outputs/figures and outputs/tables
 #
-# The whole analysis is run on three versions of the speeches:
-#   "main"       country names, capitals and people's names removed
-#   "names_kept" the same cleaning but names kept (the earlier approach)
-#   "no_theme"   names removed and each session's official theme words removed
-# The figures are for the main version. The other two versions are compared
-# with it in outputs/tables/robustness_summary.csv.
+# I run everything on three versions of the speeches:
+# main = names removed, names_kept = names not removed,
+# no_theme = names and session theme words removed
 
 import os
 import re
@@ -45,13 +37,12 @@ from scipy.spatial.distance import pdist
 from scipy.optimize import linear_sum_assignment
 
 
-# 1. Setup
+# Setup
 
-# NLTK data (only downloads the first time)
 for pkg in ["punkt", "punkt_tab", "wordnet", "omw-1.4", "stopwords"]:
     nltk.download(pkg, quiet=True)
 
-# paths are relative to this script
+# paths
 here = os.path.dirname(os.path.abspath(__file__))
 input_path = os.path.join(here, "..", "data", "unga_speeches_with_themes.csv")
 fig_dir = os.path.join(here, "..", "outputs", "figures")
@@ -59,15 +50,15 @@ tab_dir = os.path.join(here, "..", "outputs", "tables")
 os.makedirs(fig_dir, exist_ok=True)
 os.makedirs(tab_dir, exist_ok=True)
 
-# model settings
-N_TOPICS = 7          # number of LDA topics (checked in section 6)
-SEED = 123            # random seed for the main model
-N_TOP_WORDS = 10      # words used to describe each topic
+# settings
+N_TOPICS = 7
+SEED = 123
+N_TOP_WORDS = 10
 COUP_COUNTRIES = ["Mali", "Guinea", "Burkina Faso"]
 OTHER_COUNTRIES = ["Gambia", "Ghana", "Nigeria", "Senegal"]
-BENCHMARK_SPLIT = 76  # for countries without a coup: sessions 76-80 vs earlier
+BENCHMARK_SPLIT = 76  # split year for the countries without a coup
 
-# chart style (one blue for magnitude, blue and orange for before and after)
+# colours for the charts
 BLUE = "#257de0"
 ORANGE = "#f47230"
 GREY = "#b3b3b3"
@@ -102,7 +93,7 @@ def save_table(table, name, index=False):
     table.to_csv(os.path.join(tab_dir, name), index=index, encoding="utf-8")
 
 
-# 2. Load the corpus
+# Load data
 
 df = pd.read_csv(input_path, encoding="utf-8")
 for col in ["speech_cleaned", "session", "country", "Official_language",
@@ -115,12 +106,11 @@ df["session"] = df["session"].astype(int)
 df["post_coup"] = df["Coup_period"].eq("Yes")
 
 
-# 3. Cleaning
+# Cleaning
 
 english_stop = set(stopwords.words("english"))
 
-# protocol words that appear in every speech, plus scanning errors
-# (one Nigerian speech was scanned and "t" was often read as "f")
+# words used in every speech + scanning errors in Nigeria 2017 (t read as f)
 protocol_stop = {
     "page", "statement", "general", "assembly", "united", "nations", "nation",
     "mr", "mrs", "madam", "president", "excellency", "excellencies", "session",
@@ -131,8 +121,7 @@ protocol_stop = {
     "sepfember", "debafe", "unifed", "nafions", "hations", "excelyncy",
 }
 
-# names that tell us WHO is speaking rather than WHAT they talk about:
-# the seven countries, their people and capitals, and names of persons
+# names of the 7 countries, their people, capitals and names of persons
 country_names = {
     "mali", "malian", "malians", "burkina", "faso", "burkinabe", "burkinabes",
     "guinea", "guinean", "guineans", "gambia", "gambian", "gambians",
@@ -158,7 +147,7 @@ person_names = {
 
 lemmatizer = WordNetLemmatizer()
 
-# the scanned Nigerian speech (2017) repeats a page header on every page
+# page header repeated in the Nigeria 2017 speech
 nigeria_header = re.compile(
     r"s[tf]a[tf]emen[tf] by presiden[tf] muhammadu buhari a[tf] [tf]he general "
     r"deba[tf]e o[f] [tf]he \S+ session of uni[tf]ed na[tf]ions general "
@@ -166,13 +155,10 @@ nigeria_header = re.compile(
 
 
 def strip_accents(text):
-    # "Burkinabè" -> "Burkinabe", so accented words are not lost
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
 
 
 def tokenize(text):
-    """Lowercase, remove the page header, tokenize, keep alphabetic words,
-    remove stopwords and protocol words, then lemmatize."""
     if pd.isna(text):
         return []
     text = strip_accents(str(text)).lower()
@@ -198,7 +184,7 @@ df["tokens_names_kept"] = df["speech_cleaned"].apply(tokenize)
 names = country_names | person_names
 df["tokens_main"] = df["tokens_names_kept"].apply(lambda t: remove_words(t, names))
 
-# theme words of each session, cleaned the same way
+# theme words for each session
 theme_words = {s: set(tokenize(th)) for s, th in
                df[["session", "session_theme"]].drop_duplicates().values}
 df["tokens_no_theme"] = df.apply(
@@ -214,7 +200,7 @@ VERSIONS = {"main": "tokens_main",
             "no_theme": "tokens_no_theme"}
 
 
-# 4. Corpus description
+# Corpus summary
 
 df["n_tokens"] = df["tokens_main"].apply(len)
 corpus_summary = (df.groupby(["country", "Official_language"])
@@ -225,12 +211,9 @@ corpus_summary = (df.groupby(["country", "Official_language"])
 save_table(corpus_summary, "corpus_summary.csv")
 
 
-# 5. Topic model helpers
-
-# A whole speech covers many subjects, and with only 82 long documents LDA
-# put most of the text into one or two general topics. So each speech is cut
-# into chunks of 100 cleaned words, the model is fitted on the chunks, and a
-# speech's topic shares are the average over its chunks (weighted by length).
+# Topic model
+# whole speeches gave one or two big general topics, so I fit LDA on
+# 100-word chunks and then average the chunks back to each speech
 CHUNK = 100
 
 
@@ -239,7 +222,7 @@ def make_chunks(token_lists):
     for i, tokens in enumerate(token_lists):
         for start in range(0, len(tokens), CHUNK):
             piece = tokens[start:start + CHUNK]
-            # a short last piece is added to the chunk before it
+            # short last piece goes to the previous chunk
             if len(piece) < CHUNK // 2 and speech_id and speech_id[-1] == i:
                 chunks[-1] = chunks[-1] + piece
             else:
@@ -249,10 +232,7 @@ def make_chunks(token_lists):
 
 
 def fit_lda(token_lists, k=N_TOPICS, seed=SEED):
-    """Fit LDA on the chunks. Words are kept if they appear in at least 5
-    chunks and in at most half of them (very common words say little about
-    a topic). Returns the word list, the model, the topic shares of every
-    speech, and the chunk-word count matrix."""
+    # words must be in at least 5 chunks and at most half of them
     chunks, speech_id = make_chunks(token_lists)
     vec = CountVectorizer(tokenizer=lambda x: x, preprocessor=lambda x: x,
                           token_pattern=None, lowercase=False,
@@ -275,8 +255,7 @@ def top_words(lda, words, n=N_TOP_WORDS):
 
 
 def umass_coherence(topics, X, words):
-    """UMass coherence (Mimno et al., 2011): do a topic's top words appear
-    in the same chunks? Closer to zero is better."""
+    # UMass coherence (Mimno et al. 2011), higher is better
     present = (X > 0).astype(int).tocsc()
     col = {w: i for i, w in enumerate(words)}
     scores = []
@@ -291,7 +270,7 @@ def umass_coherence(topics, X, words):
     return float(np.mean(scores))
 
 
-# 6. How many topics? Coherence for 4 to 10 topics (main version)
+# Number of topics: coherence for 4 to 10 topics
 
 coh_rows = []
 for k in range(4, 11):
@@ -313,16 +292,14 @@ ax.grid(axis="y", color="#eeeeee")
 save_fig(fig, "fig_a1_topic_number_coherence.png")
 
 
-# 7. Main topic model
+# Main model
 
 words, lda, doc_topic, X = fit_lda(df["tokens_main"].tolist())
 topics_main = top_words(lda, words)
 topic_ids = list(range(1, N_TOPICS + 1))
 topic_cols = [f"topic_{k}" for k in topic_ids]
 
-# short labels, given by reading each topic's top words and the speeches
-# with the highest share of the topic (see rq1_top_speeches_by_topic.csv).
-# They fit this model (seed 123) only and must be checked if anything changes.
+# my labels, from the top words and top speeches of each topic (seed 123)
 TOPIC_LABELS = {
     1: "Africa and UN reform",
     2: "Peace processes, Middle East",
@@ -346,7 +323,7 @@ doc_topics = pd.concat([df[["country", "session", "Official_language",
                             "Coup_period", "post_coup"]], doc_topics], axis=1)
 save_table(doc_topics.round(4), "rq1_doc_topics.csv")
 
-# the three speeches with the highest share of each topic (to read them)
+# top 3 speeches for each topic
 top_docs = []
 for k, c in zip(topic_ids, topic_cols):
     for _, r in doc_topics.nlargest(3, c).iterrows():
@@ -354,8 +331,7 @@ for k, c in zip(topic_ids, topic_cols):
                          "session": r["session"], "share": round(r[c], 3)})
 save_table(pd.DataFrame(top_docs), "rq1_top_speeches_by_topic.csv")
 
-# stability: refit with five other seeds and match each topic to the most
-# similar topic of the new model (cosine similarity of the word weights)
+# stability: refit with 5 other seeds and match the topics
 def topic_word_dist(model):
     return model.components_ / model.components_.sum(axis=1, keepdims=True)
 
@@ -372,7 +348,7 @@ stability = (pd.DataFrame(stab).groupby("topic")["similarity"]
 save_table(stability, "topic_stability_across_seeds.csv")
 
 
-# 8. Corpus coverage figure
+# Figure 1: speeches in the corpus
 
 countries = sorted(df["country"].unique())
 sessions = sorted(df["session"].unique())
@@ -404,9 +380,9 @@ ax.legend(handles, ["Speech", "Speech after a coup"], loc="upper center",
 save_fig(fig, "fig1_corpus_coverage.png")
 
 
-# 9. RQ1 figures
+# RQ1
 
-# 9.1 top words of each topic
+# Figure 2: top words
 fig, axes = plt.subplots(2, 4, figsize=(11, 5.2))
 axes = axes.flatten()
 for k in topic_ids:
@@ -430,7 +406,6 @@ save_fig(fig, "fig2_topic_top_words.png")
 
 def heatmap(ax, matrix, row_labels, col_labels, vmax=None, vmin=0,
             fmt="{:.2f}"):
-    """Annotated heatmap with one blue scale (darker = larger)."""
     vmax = vmax or matrix.max()
     ax.imshow(matrix, cmap=BLUES, vmin=vmin, vmax=vmax, aspect="auto")
     for i in range(matrix.shape[0]):
@@ -449,7 +424,7 @@ def heatmap(ax, matrix, row_labels, col_labels, vmax=None, vmin=0,
 
 labels_short = [f"{k}. {TOPIC_LABELS[k]}" for k in topic_ids]
 
-# 9.2 topic shares by session
+# Figure 3: topics by session
 session_topics = doc_topics.groupby("session")[topic_cols].mean()
 save_table(session_topics.round(3), "rq1_session_topic_shares.csv", index=True)
 fig, ax = plt.subplots(figsize=(8, 3.4))
@@ -458,7 +433,7 @@ heatmap(ax, session_topics.T.values, labels_short,
 ax.set_xlabel("UNGA session")
 save_fig(fig, "fig3_topics_by_session.png")
 
-# 9.3 topic shares by country
+# Figure 4: topics by country
 country_topics = doc_topics.groupby("country")[topic_cols].mean()
 save_table(country_topics.round(3), "rq1_country_topic_shares.csv", index=True)
 fig, ax = plt.subplots(figsize=(7, 3.4))
@@ -468,14 +443,12 @@ ax.set_xticklabels(country_topics.index, rotation=30, ha="right")
 save_fig(fig, "fig4_topics_by_country.png")
 
 
-# 10. RQ2 - similarity of countries
+# RQ2
 
 lang = df.groupby("country")["Official_language"].first()
 
 
 def country_similarity(doc_topic_df):
-    """Average topic shares per country, cosine similarity between
-    countries, the two-group clustering and the language comparison."""
     prof = doc_topic_df.groupby("country")[topic_cols].mean()
     sim = pd.DataFrame(cosine_similarity(prof.values),
                        index=prof.index, columns=prof.index)
@@ -501,6 +474,7 @@ def country_similarity(doc_topic_df):
 sim, Z, rq2_main = country_similarity(doc_topics)
 save_table(sim.round(3), "rq2_country_similarity.csv", index=True)
 
+# Figure 5: similarity of countries
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6),
                                gridspec_kw={"width_ratios": [1.1, 1]})
 d = dendrogram(Z, labels=list(sim.index), orientation="left", ax=ax1,
@@ -518,17 +492,15 @@ fig.tight_layout()
 save_fig(fig, "fig5_country_similarity.png")
 
 
-# 11. RQ3 - coups
+# RQ3
 
 def cos_dist(a, b):
     return 1 - cosine_similarity(a.reshape(1, -1), b.reshape(1, -1))[0, 0]
 
 
 def split_change(vectors, after):
-    """Distance between the mean topic mix before and after a split, and an
-    exact permutation p-value: the share of all ways of splitting the same
-    speeches into groups of the same sizes that give a distance at least as
-    large. A small value means the real split is unusual."""
+    # distance before vs after, and exact permutation p-value
+    # (all possible splits of the speeches into groups of the same size)
     observed = cos_dist(vectors[~after].mean(0), vectors[after].mean(0))
     n, n_after = len(vectors), int(after.sum())
     count = total = 0
@@ -558,7 +530,7 @@ def coup_analysis(doc_topic_df):
                      "permutation_p": p})
     change = pd.DataFrame(rows)
 
-    # RQ3b: distances between the coup countries before and after
+    # RQ3b
     prof = {}
     for c in COUP_COUNTRIES:
         sub = doc_topic_df[doc_topic_df["country"] == c]
@@ -576,7 +548,7 @@ change, convergence, coup_profiles = coup_analysis(doc_topics)
 save_table(change.round(3), "rq3a_change_before_after.csv")
 save_table(convergence.round(3), "rq3b_coup_country_distances.csv")
 
-# 11.1 topic mix before and after each coup (dumbbell chart)
+# Figure 6: before and after the coups
 fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True)
 for ax, c in zip(axes, COUP_COUNTRIES):
     before = coup_profiles[(c, "before")]
@@ -603,7 +575,7 @@ fig.legend(handles, labs, loc="upper center", ncol=2, frameon=False,
 fig.tight_layout()
 save_fig(fig, "fig6_coup_topics_before_after.png")
 
-# 11.2 how much did the topic mix change? coup countries vs the others
+# Figure 7: change and distance between coup countries
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.2),
                                gridspec_kw={"width_ratios": [1.3, 1]})
 ch = change.sort_values("cosine_distance")
@@ -645,10 +617,9 @@ fig.tight_layout()
 save_fig(fig, "fig7_coup_change_and_convergence.png")
 
 
-# 12. Robustness: run the same steps on the other two versions
+# Robustness: same steps on the other two versions
 
 def name_share(topics):
-    """Share of the topics' top words that are country or person names."""
     flat = [w for t in topics for w in t]
     return np.mean([w in names for w in flat])
 

@@ -4,7 +4,7 @@ Text analysis of UN General Assembly General Debate speeches by seven West
 African countries, sessions 67 to 80 (2012 to 2025).
 
 Course project for *Text Analysis for Social Scientists*, MSc Data Science for
-Public Policy and Management, KDI School (2025), revised in 2026.
+Public Policy and Management, KDI School (2025).
 
 The report is in [`report/UNGA_West_Africa_report.pdf`](report/UNGA_West_Africa_report.pdf).
 
