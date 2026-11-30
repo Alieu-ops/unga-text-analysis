@@ -1,0 +1,8 @@
+country,group,speeches_before,speeches_after,cosine_distance,permutation_p
+Mali,Coup country (split at its coup),6,5,0.093,0.039
+Guinea,Coup country (split at its coup),7,5,0.11,0.033
+Burkina Faso,Coup country (split at its coup),8,4,0.283,0.002
+Gambia,No coup (split at session 76),6,5,0.081,0.095
+Ghana,No coup (split at session 76),7,5,0.026,0.324
+Nigeria,No coup (split at session 76),7,5,0.076,0.067
+Senegal,No coup (split at session 76),7,5,0.066,0.259

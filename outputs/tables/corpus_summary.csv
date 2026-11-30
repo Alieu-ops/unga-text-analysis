@@ -1,0 +1,8 @@
+country,Official_language,speeches,post_coup_speeches,mean_words_after_cleaning
+Burkina Faso,French,12,4,1028.0
+Gambia,English,11,0,1116.0
+Ghana,English,12,0,1031.0
+Guinea,French,12,5,832.0
+Mali,French,11,5,1301.0
+Nigeria,English,12,0,974.0
+Senegal,French,12,0,658.0
